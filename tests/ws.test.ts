@@ -45,17 +45,18 @@ it('queues during replay and filters duplicate and out-of-order overlapping deli
   const received: (number|string)[] = []
   const done = new Promise<void>(resolve => client.on('message', data => {
     const event = JSON.parse(data.toString())
-    received.push(event.seq ?? event.type)
+    received.push(event.type==='ball' ? event.seq : event.type)
     if (event.type==='match_end') resolve()
   }))
   try {
     await once(client,'open')
     broadcast('other',frame(99))
     for (const seq of [3,5,4,4]) broadcast('demo',frame(seq))
+    broadcast('demo',{type:'commentary',seq:3,commentary:'Earlier ball',source:'llm'})
     broadcast('demo',{type:'match_end'})
     release({rows:[2,3].map(seq=>({...frame(seq),seq:String(seq)}))})
     await done
-    expect(received).toEqual([2,3,4,5,'match_end'])
+    expect(received).toEqual([2,3,4,5,'commentary','match_end'])
   } finally {
     client.terminate()
     sockets.close()

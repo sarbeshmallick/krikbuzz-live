@@ -1,6 +1,8 @@
 import type { Ball, Delivery, Score } from '../shared/feed.js'
 import type { Database } from './db.js'
 import { calculate, type Match } from './cricket.js'
+import type { overResult } from './predictions.js'
+import { fallbackLine } from './commentary.js'
 
 export function sequence(value: unknown) {
   const n = Number(value)
@@ -49,7 +51,8 @@ export async function history(db: Database, id: string, since?: number, replay =
 }
 
 // The delivery and innings transition commit together, including on an admin step.
-export async function save(db: Database, ball: Delivery, score: Score, changeEnds: boolean) {
+export async function save(db: Database, ball: Delivery, score: Score, changeEnds: boolean,
+  resultForOver: ReturnType<typeof overResult>) {
   const fields = Object.keys(ball)
   const params = Object.values(ball)
   const result = await db.query(`
@@ -57,13 +60,21 @@ export async function save(db: Database, ball: Delivery, score: Score, changeEnd
       UPDATE matches SET current_innings=$1, target=$2, status=$3
       WHERE id=$4 AND cycle_number=$5 AND current_innings=$6 AND status='live'
       RETURNING id
+    ), picks AS (
+      UPDATE predictions SET
+        status=CASE WHEN $8::jsonb IS NULL THEN 'locked' ELSE 'scored' END,
+        actual_runs=($8::jsonb->>'runs')::int,
+        points=COALESCE(($8::jsonb->'points'->>bucket)::int,0)
+      WHERE match_id IN (SELECT id FROM advanced) AND cycle_number=$5 AND innings=$6
+        AND over_number=$9 AND status<>'scored' AND $10::boolean
     )
-    INSERT INTO balls (score,${fields.join(',')})
-    SELECT $7::jsonb - 'lastSeq',${fields.map((_, i) => '$' + (i+8)).join(',')} FROM advanced
+    INSERT INTO balls (score,commentary,commentary_source,${fields.join(',')})
+    SELECT $7::jsonb - 'lastSeq',$11,'grounded-fallback',${fields.map((_, i) => '$' + (i+12)).join(',')} FROM advanced
     RETURNING *`, [
       String(changeEnds ? 2 : score.innings), changeEnds ? String(score.runs + 1) :
         score.target === null ? null : String(score.target), score.status,
-      ball.match_id, String(ball.cycle_number), String(ball.innings), score, ...params
+      ball.match_id, String(ball.cycle_number), String(ball.innings), score, resultForOver,
+      ball.over_number, ball.is_legal && [1,6].includes(ball.ball_in_over), fallbackLine(ball), ...params
     ])
   return message(result.rows[0] as Stored)
 }

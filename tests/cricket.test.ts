@@ -5,6 +5,18 @@ import type { Delivery, Outcome } from '../src/shared/feed.js'
 const match = { id:'demo', title:'Demo', team_a:'IND', team_b:'AUS', current_innings:1,
   target:null, total_overs:5, cycle_number:2, status:'live' }
 
+it('reports both active batters and the next bowler before their first delivery',()=>{
+  const balls:Delivery[]=[]
+  const state=()=>calculate(match,balls,balls.length)
+  expect(state().score).toMatchObject({striker:'IND 1',nonStriker:'IND 2',currentBowler:'AUS 11'})
+  for(const event of ['single','wicket','dot','dot','dot','wide'] as const) {
+    balls.push(delivery(match,state(),event))
+  }
+  expect(state().score).toMatchObject({striker:'IND 3',nonStriker:'IND 1',currentBowler:'AUS 11'})
+  balls.push(delivery(match,state(),'dot'))
+  expect(state().score).toMatchObject({striker:'IND 1',nonStriker:'IND 3',currentBowler:'AUS 10'})
+})
+
 it('counts legal balls, boundaries, dismissals and extras without cycle or innings drift', () => {
   const balls: Delivery[] = []
   const events: Outcome[] = ['wide','noball','six','four','wicket','single','dot','dot','wide']

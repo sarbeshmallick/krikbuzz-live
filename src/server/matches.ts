@@ -6,6 +6,12 @@ import type { Database } from './db.js'
 import { calculate, delivery } from './cricket.js'
 import { history, reset, save, sequence, states } from './feed.js'
 import { cursor, type attachHub } from './hub.js'
+import { leaderboard, overResult, predictionRoutes } from './predictions.js'
+import { chatRoutes } from './chat.js'
+import { createLLM } from './llm.js'
+import { commentaryQueue } from './commentary.js'
+import { askRoutes } from './ask.js'
+import { summaries } from './summaries.js'
 
 const input = z.object({
   count: z.number().int().positive().max(12).default(1),
@@ -20,6 +26,9 @@ function randomEvent(): Outcome {
 
 export function matches(db: Database, secret: string, broadcast: ReturnType<typeof attachHub>, retention: number) {
   const router = Router()
+  const generate = createLLM()
+  const commentary = commentaryQueue(db,generate,broadcast)
+  const recaps = summaries(db,generate,broadcast)
   const queues = new Map<string, Promise<unknown>>()
   const pauses = new Map<string, NodeJS.Timeout>()
   let timer: NodeJS.Timeout | undefined
@@ -64,10 +73,23 @@ export function matches(db: Database, secret: string, broadcast: ReturnType<type
         match.deliveries.push(next)
         const { score, finished } = calculate(match,match.deliveries,lastSeq)
         const changeEnds = finished && score.innings === 1
-        const ball = await save(db,next,score,changeEnds)
+        const result = overResult(next,match.deliveries)
+        const ball = await save(db,next,score,changeEnds,result)
         lastSeq = ball.seq
         balls.push(ball)
         broadcast(id,ball)
+        if (finished) recaps.enqueue(match,match.deliveries,ball)
+        commentary.enqueue(ball)
+        if (result) {
+          broadcast(id,{type:'prediction_update',cycleNumber:score.cycleNumber,
+            innings:score.innings,over:next.over_number,actualRuns:result.runs})
+          try {
+            broadcast(id,{type:'leaderboard_update',cycleNumber:score.cycleNumber,
+              leaderboard:await leaderboard(db,id)})
+          } catch {
+            console.error('Leaderboard refresh failed')
+          }
+        }
         if (changeEnds) {
           match.current_innings = 2
           match.target = score.runs + 1
@@ -82,6 +104,10 @@ export function matches(db: Database, secret: string, broadcast: ReturnType<type
     })
   }
 
+  router.use(predictionRoutes(db,secret,enqueue))
+  router.use(chatRoutes(db,secret,broadcast,generate))
+  router.use(askRoutes(db,generate))
+  router.use(recaps.router)
   router.get('/', async (_, res) => {
     const list = await states(db)
     res.json({ matches:list.map(m => ({
@@ -115,6 +141,7 @@ export function matches(db: Database, secret: string, broadcast: ReturnType<type
   }
   function stop() {
     stopped = true
+    commentary.stop()
     clearInterval(timer)
     for (const timeout of pauses.values()) clearTimeout(timeout)
   }

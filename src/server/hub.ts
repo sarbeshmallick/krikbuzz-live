@@ -54,7 +54,10 @@ export function attachHub(sockets: WebSocketServer, db: Database) {
       if (socket.readyState !== WebSocket.OPEN) return
       for (const b of missed) send(peer, JSON.stringify(b), b.seq)
       // No await between draining the queue and joining live broadcasts.
-      const queue = peer.pendingLiveQueue.map(json => ({ json, seq: JSON.parse(json).seq as number | undefined }))
+      const queue = peer.pendingLiveQueue.map(json => {
+        const event: Ball | Notice = JSON.parse(json)
+        return { json, seq: event.type === 'ball' ? event.seq : undefined }
+      })
       const balls = queue.filter(item => item.seq !== undefined).sort((a,b) => a.seq! - b.seq!)
       let next = 0
       for (const item of queue) {
@@ -73,7 +76,7 @@ export function attachHub(sockets: WebSocketServer, db: Database) {
     const room = rooms.get(id)
     if (!room) return
     const json = JSON.stringify(event)
-    for (const peer of room.live) send(peer,json,event.seq)
+    for (const peer of room.live) send(peer,json,event.type === 'ball' ? event.seq : undefined)
     for (const peer of room.replaying) peer.pendingLiveQueue.push(json)
   }
 }

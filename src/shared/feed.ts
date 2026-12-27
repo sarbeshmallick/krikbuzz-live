@@ -13,6 +13,9 @@ export interface Score {
   target: number | null
   battingTeam: string
   bowlingTeam: string
+  striker?: string
+  nonStriker?: string
+  currentBowler?: string
   batterStats: { name: string, runs: number, balls: number, fours: number, sixes: number, out: boolean }[]
   bowlerStats: { name: string, legalBalls: number, runs: number, wickets: number }[]
   status: string
@@ -47,8 +50,23 @@ export interface Ball extends Delivery {
   commentary_source: string | null
   score: Score
 }
+export interface InningsSummary {
+  id: string
+  matchId: string
+  cycleNumber: number
+  innings: number
+  summaryText: string
+  highlights: string[]
+  createdAt: string
+}
+
 export type Notice = {
-  type: 'chat' | 'commentary' | 'prediction_update' | 'innings_summary' | 'match_reset' | 'match_end'
+  type: 'commentary'
+  seq: number
+  commentary: string
+  source: 'llm'
+} | {
+  type: 'chat' | 'prediction_update' | 'leaderboard_update' | 'innings_summary' | 'match_reset' | 'match_end'
   seq?: never
   [key: string]: unknown
 }

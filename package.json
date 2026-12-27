@@ -13,10 +13,13 @@
     "test:ws": "vitest run tests/ws.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
     "bcryptjs": "^3",
     "dotenv": "^17",
     "express": "^5",
     "jsonwebtoken": "^9",
+    "lucide-react": "^1.96.0",
     "pg": "^8",
     "react": "^19",
     "react-dom": "^19",
@@ -24,22 +27,22 @@
     "zod": "^4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
     "@tailwindcss/vite": "^4",
-    "tailwindcss": "^4",
     "@types/express": "^5",
     "@types/jsonwebtoken": "^9",
     "@types/node": "^24",
     "@types/pg": "^8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/supertest": "^6",
     "@types/ws": "^8",
     "@vitejs/plugin-react": "^5",
-    "vite": "^7",
-    "vitest": "^4",
-    "typescript": "^5.9",
-    "tsx": "^4",
     "supertest": "^7",
-    "@types/supertest": "^6",
-    "@electric-sql/pglite": "^0.3.14"
+    "tailwindcss": "^4",
+    "tsx": "^4",
+    "typescript": "^5.9",
+    "vite": "^7",
+    "vitest": "^4"
   }
 }

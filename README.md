@@ -36,4 +36,33 @@ The demo plays five overs per innings, pauses for six seconds after each match
 and starts another cycle. SIM_INTERVAL_MS defaults to 3000. At each reset the
 server keeps the latest DEMO_RETENTION_BALLS deliveries (default 4000).
 The client follows the demo and reconnects using the latest scoreboard cursor.
-LLM summaries, prediction scoring and chat posting are outside this milestone.
+
+## Predictions and fan chat
+
+Sign up or sign in to predict over totals and post messages. Picks lock on
+the first legal ball. Completed overs earn 10, 3 or 0 points for exact,
+adjacent or distant ranges. Rankings and personal picks reset each match
+cycle. Chat history stays with the match across cycles.
+
+Local moderation always runs. Set LLM_PROVIDER=none to keep all text local.
+With keys configured, eligible messages go to Gemini and, on failure, Groq
+by default. Only the message text is sent for classification. The total chat
+deadline is 2.5 seconds. General JSON calls allow 3 seconds per provider.
+Set GEMINI_RPM, GEMINI_TPM, GROQ_RPM and GROQ_TPM to fit your account.
+Each provider defaults to 5 requests and 6000 estimated tokens per rolling
+minute. A zero limit disables requests to that provider. These counters are
+process-local and do not account for other services or daily quotas.
+
+## Match insights
+
+Every ball carries instant commentary. A bounded worker can upgrade wickets,
+boundaries and over endings. COMMENTARY_RPM defaults to six attempts per
+minute across providers. Set it to zero to disable only commentary upgrades.
+
+Ask the match accepts questions such as “Who is the top scorer?”, “How many
+runs in the last over?” and “What is the chase equation?”. With providers
+enabled, the service can send the question and match facts for synthesis.
+Answers use verified statements from the current cycle. Unsupported questions
+receive a refusal. With LLM_PROVIDER=none, commentary, Ask and innings recaps
+continue using stored facts. Previous recaps remain available through
+`GET /api/matches/demo/summaries?cycleNumber=1` with the desired cycle number.

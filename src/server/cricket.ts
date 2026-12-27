@@ -74,6 +74,11 @@ export function calculate(match: Match, balls: Delivery[], lastSeq: number) {
     batterStats: [...batters.values()], bowlerStats: [...bowlers.values()],
     status: finished && !first ? 'completed' : match.status, lastSeq, cycleNumber: match.cycle_number
   }
+  if (!finished) {
+    score.striker = striker
+    score.nonStriker = partner
+    score.currentBowler = `${bowlingTeam} ${11 - (score.currentOver - 1) % 5}`
+  }
   return { score, striker, finished }
 }
 
@@ -86,7 +91,7 @@ export function delivery(match: Match, state: ReturnType<typeof calculate>, even
     match_id: match.id, cycle_number: match.cycle_number, innings: score.innings,
     over_number: score.currentOver, ball_in_over: score.legalBalls % 6 + 1,
     legal_ball_count: score.legalBalls + Number(!extra), is_legal: !extra,
-    batter: striker, bowler: `${score.bowlingTeam} ${11 - (score.currentOver - 1) % 5}`,
+    batter: striker, bowler: score.currentBowler!,
     runs_off_bat: runs, extras_runs: Number(!!extra), extra_type: extra,
     total_runs: runs + Number(!!extra), is_wicket: wicket,
     wicket_type: wicket ? 'bowled' : null, dismissed_player: wicket ? striker : null
