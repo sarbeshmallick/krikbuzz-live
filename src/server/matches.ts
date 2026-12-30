@@ -18,6 +18,7 @@ const input = z.object({
   event: z.enum(events).optional()
 }).strict()
 
+// 
 function randomEvent(): Outcome {
   const outcomes: Outcome[] = ['dot','dot','dot','single','single','single','single',
     'single','four','four','six','wicket','wide','noball']
